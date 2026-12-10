@@ -4,10 +4,11 @@
 .env.*
 
 node_modules/
-.yarn/
 dist/
 .next/
+.turbo/
 coverage/
+next-env.d.ts
 *.tsbuildinfo
 *.log
 

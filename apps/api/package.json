@@ -3,10 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "dev": "bun --env-file=../../.env --watch src/main.ts",
     "build": "nest build",
     "start": "node dist/main",
-    "start:dev": "nest start --watch",
-    "test": "jest"
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
   },
   "dependencies": {
     "@nestjs/bullmq": "^11.0.2",
@@ -26,19 +27,10 @@
   "devDependencies": {
     "@nestjs/cli": "^11.0.0",
     "@nestjs/testing": "^11.1.0",
+    "@rewind/tsconfig": "workspace:*",
+    "@types/bun": "^1.4.5",
     "@types/express": "^5.0.0",
-    "@types/jest": "^30.0.0",
     "@types/node": "^24.0.0",
-    "jest": "^30.0.0",
-    "pino-pretty": "^13.0.0",
-    "ts-jest": "^29.4.0"
-  },
-  "jest": {
-    "rootDir": "src",
-    "testRegex": ".*\\.spec\\.ts$",
-    "transform": {
-      "^.+\\.ts$": "ts-jest"
-    },
-    "testEnvironment": "node"
+    "pino-pretty": "^13.0.0"
   }
 }

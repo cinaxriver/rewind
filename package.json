@@ -1,26 +1,27 @@
 {
   "name": "rewind",
   "private": true,
-  "packageManager": "yarn@4.19.0",
+  "packageManager": "bun@1.4.3",
   "workspaces": [
-    "apps/*"
+    "apps/*",
+    "packages/*"
   ],
   "scripts": {
-    "api": "yarn workspace @rewind/api start:dev",
-    "build": "yarn workspaces foreach -A run build",
-    "test": "yarn workspaces foreach -A run test",
-    "lint": "eslint .",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "lint": "oxlint",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "check": "oxlint && oxfmt --check && turbo run typecheck test",
     "redis": "docker compose up -d redis"
   },
   "devDependencies": {
-    "@eslint/js": "^9.30.0",
-    "eslint": "^9.30.0",
-    "eslint-config-prettier": "^10.1.0",
-    "globals": "^16.3.0",
-    "prettier": "^3.6.0",
-    "typescript": "^5.9.0",
-    "typescript-eslint": "^8.35.0"
+    "oxfmt": "^0.81.0",
+    "oxlint": "^1.96.0",
+    "oxlint-tsgolint": "^7.0.0",
+    "turbo": "^2.11.13",
+    "typescript": "^5.9.0"
   }
 }

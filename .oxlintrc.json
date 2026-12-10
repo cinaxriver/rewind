@@ -1,0 +1,55 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "perf": "error"
+  },
+  "options": {
+    "typeAware": true
+  },
+  "env": {
+    "node": true
+  },
+  "ignorePatterns": ["**/dist/**", "**/.next/**", "**/coverage/**"],
+  "rules": {
+    "eslint/no-console": "error",
+    "eslint/eqeqeq": ["error", "always"],
+    "eslint/curly": ["error", "all"],
+    "eslint/no-else-return": ["error", { "allowElseIf": false }],
+    "eslint/no-param-reassign": "error",
+    "eslint/no-nested-ternary": "error",
+    "eslint/prefer-template": "error",
+    "eslint/object-shorthand": "error",
+    "eslint/complexity": ["error", 10],
+    "eslint/max-depth": ["error", 3],
+    "eslint/max-params": ["error", 5],
+    "eslint/max-lines-per-function": ["error", { "max": 40, "skipBlankLines": true }],
+    "eslint/no-unused-vars": ["error", { "argsIgnorePattern": "^_" }],
+    "typescript/no-explicit-any": "error",
+    "typescript/explicit-function-return-type": ["error", { "allowExpressions": true }],
+    "typescript/explicit-member-accessibility": [
+      "error",
+      { "accessibility": "explicit", "overrides": { "constructors": "no-public" } }
+    ],
+    "typescript/prefer-readonly": "error",
+    "typescript/consistent-type-imports": "error",
+    "typescript/switch-exhaustiveness-check": "error",
+    "typescript/no-extraneous-class": ["error", { "allowWithDecorator": true }],
+    "import/no-duplicates": "error"
+  },
+  "overrides": [
+    {
+      "files": ["apps/web/**", "packages/ui/**"],
+      "plugins": ["react", "nextjs", "jsx-a11y"]
+    },
+    {
+      "files": ["**/*.spec.ts"],
+      "env": { "jest": true },
+      "rules": {
+        "eslint/max-lines-per-function": "off"
+      }
+    }
+  ]
+}
