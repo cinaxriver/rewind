@@ -1,0 +1,16 @@
+*.md
+
+.env
+.env.*
+
+node_modules/
+.yarn/
+dist/
+.next/
+coverage/
+*.tsbuildinfo
+*.log
+
+.DS_Store
+.idea/
+.vscode/
