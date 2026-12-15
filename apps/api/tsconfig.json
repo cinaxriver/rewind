@@ -1,6 +1,9 @@
 {
   "extends": "@rewind/tsconfig/nest.json",
   "compilerOptions": {
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "rootDir": "src",
     "outDir": "dist"
   },
   "include": ["src"]

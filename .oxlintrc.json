@@ -42,7 +42,18 @@
   "overrides": [
     {
       "files": ["apps/web/**", "packages/ui/**"],
-      "plugins": ["react", "nextjs", "jsx-a11y"]
+      "plugins": ["react", "nextjs", "jsx-a11y"],
+      "rules": {
+        "react/react-in-jsx-scope": "off",
+        "react/no-array-index-key": "off",
+        "import/no-unassigned-import": ["error", { "allow": ["**/*.css"] }]
+      }
+    },
+    {
+      "files": ["apps/api/**"],
+      "rules": {
+        "typescript/consistent-type-imports": "off"
+      }
     },
     {
       "files": ["**/*.spec.ts"],
