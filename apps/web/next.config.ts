@@ -15,7 +15,7 @@ const config: NextConfig = {
   rewrites: async () => [
     {
       source: '/api/:path*',
-      destination: `${process.env.API_URL ?? 'http://localhost:3001'}/:path*`,
+      destination: `${process.env.API_URL ?? 'http://localhost:3001'}/api/:path*`,
     },
   ],
 };
