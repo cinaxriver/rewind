@@ -8,17 +8,21 @@ export function useFonts(): Fonts | null {
     const style = getComputedStyle(document.documentElement);
     const read = (name: string): string => style.getPropertyValue(name).trim();
     const found = {
-      sans: read('--font-display'),
-      mono: read('--font-code'),
+      sans: `${read('--font-display')}, system-ui`,
+      mono: `${read('--font-text')}, system-ui`,
       num: `${read('--font-display')}${condensed}`,
-      hand: read('--font-display'),
+      hand: `${read('--font-display')}, system-ui`,
     };
-    void Promise.all([
+    const loaded = Promise.all([
       document.fonts.load(`400 20px ${found.sans}`),
       document.fonts.load(`800 20px ${found.sans}`),
       document.fonts.load(`400 20px ${found.mono}`),
       document.fonts.load(`700 20px ${found.mono}`),
-    ]).then(() => setFonts(found));
+    ]);
+    const patience = new Promise((resolve) => setTimeout(resolve, 2500));
+    void Promise.race([loaded, patience])
+      .catch(() => undefined)
+      .then(() => setFonts(found));
   }, []);
   return fonts;
 }

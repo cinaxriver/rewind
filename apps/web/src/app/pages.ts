@@ -34,6 +34,8 @@ import {
   sign,
   share,
   weekday,
+  phase,
+  pop,
   type Sheet,
   type Sticker,
 } from './paint';
@@ -122,54 +124,88 @@ const makers: Maker[] = [
   when('matrix', matrix),
 ];
 
+const objects = new Set<Block['type']>([
+  'badge',
+  'ticket',
+  'postcard',
+  'polaroid',
+  'quote',
+  'stamp',
+]);
+const texts = new Set<Block['type']>([
+  'title',
+  'note',
+  'code',
+  'marquee',
+  'pattern',
+  'doodle',
+  'cover',
+]);
+
+function arrive(type: Block['type'], paint: Paint): Paint {
+  if (objects.has(type)) {
+    return (g, p, f, t) =>
+      pop(g, { x: 50, y: 66, e: phase(t, 0.05, 0.55) }, () => paint(g, p, f, t));
+  }
+  if (texts.has(type)) {
+    return (g, p, f, t) => {
+      const e = phase(t, 0.05, 0.55);
+      g.globalAlpha = e;
+      g.translate(0, (1 - e) * 10);
+      paint(g, p, f, t);
+    };
+  }
+  return paint;
+}
+
 function painter(block: Block, ctx: Ctx): Paint | null {
   for (const make of makers) {
     const paint = make(block, ctx);
     if (paint) {
-      return paint;
+      return arrive(block.type, paint);
     }
   }
   return null;
 }
 
 const pageNames: Record<string, string> = {
-  cover: 'cover',
-  passport: 'passport',
-  stamps: 'stamps',
-  'survival-page': 'launches',
-  title: 'title',
-  stats: 'number',
-  chart: 'chart',
-  timeline: 'timeline',
+  cover: '',
+  passport: 'your type',
+  stamps: 'day by day',
+  'survival-page': 'who survived',
+  title: 'the title',
+  stats: 'the number',
+  chart: 'the shape',
+  timeline: 'the timeline',
   note: 'notes',
-  ticket: 'ticket',
-  polaroid: 'photo',
-  badge: 'badge',
-  quote: 'quote',
-  route: 'route',
-  counter: 'counter',
-  compare: 'table',
-  code: 'code',
-  doodle: 'doodle',
-  stamp: 'seal',
-  marquee: 'marquee',
+  ticket: 'your ticket',
+  polaroid: 'a moment',
+  badge: 'the badge',
+  quote: 'said it',
+  route: 'the route',
+  counter: 'counting',
+  compare: 'side by side',
+  code: 'scan me',
+  doodle: 'doodles',
+  stamp: 'approved',
+  marquee: 'breaking',
   progress: 'progress',
-  gauge: 'gauge',
-  receipt: 'receipt',
-  leaderboard: 'leaders',
-  calendar: 'calendar',
-  sparkline: 'sparkline',
-  pattern: 'pattern',
-  checklist: 'checklist',
-  wordcloud: 'words',
-  visas: 'visas',
-  tally: 'tally',
-  halftone: 'halftone',
-  scoreboard: 'score',
+  gauge: 'the gauge',
+  receipt: 'the receipt',
+  leaderboard: 'top list',
+  calendar: 'the month',
+  sparkline: 'the trend',
+  pattern: 'the pattern',
+  checklist: 'to do',
+  wordcloud: 'the words',
+  visas: 'the visas',
+  tally: 'the tally',
+  halftone: 'the heat',
+  scoreboard: 'the score',
   postcard: 'postcard',
-  thermometer: 'thermo',
-  matrix: 'matrix',
-  rings: 'rings',
+  thermometer: 'temperature',
+  matrix: 'the matrix',
+  rings: 'the rings',
 };
 
 export function sheets(recipe: Recipe, data: Data, wallet: string): Sheet[] {

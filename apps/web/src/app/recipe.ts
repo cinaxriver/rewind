@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
 import { Block } from './block';
-import type { Texture } from './paint';
 import type { Week } from './week';
 
 export type Survival = {
@@ -46,7 +45,6 @@ export type Skin = {
   a: string;
   b: string;
   night: [string, string];
-  texture: Texture;
 };
 
 export const skins: Record<SkinId, Skin> = {
@@ -55,120 +53,103 @@ export const skins: Record<SkinId, Skin> = {
     a: '#FFF0DC',
     b: '#FF5C93',
     night: ['#2B1520', '#FF8FB4'],
-    texture: 'dots',
   },
   pistachio: {
     name: 'pistachio',
     a: '#DDF5B8',
     b: '#2F6B1F',
     night: ['#14210F', '#B5E27A'],
-    texture: 'grid',
   },
-  ice: { name: 'ice', a: '#D6F1FF', b: '#1F5FD6', night: ['#0E1A2E', '#8FC4FF'], texture: 'lined' },
+  ice: { name: 'ice', a: '#D6F1FF', b: '#1F5FD6', night: ['#0E1A2E', '#8FC4FF'] },
   sunset: {
     name: 'sunset',
     a: '#FFE3C7',
     b: '#D9480F',
     night: ['#2B1308', '#FF9A5C'],
-    texture: 'lined',
   },
   lavender: {
     name: 'lavender',
     a: '#EADFFF',
     b: '#5B2FB8',
     night: ['#1B1330', '#C4A8FF'],
-    texture: 'dots',
   },
   mint: {
     name: 'mint',
     a: '#DCF7EC',
     b: '#0B7A5A',
     night: ['#0B1F1A', '#6FE3BE'],
-    texture: 'grid',
   },
   kraft: {
     name: 'kraft',
     a: '#D9B98A',
     b: '#3B2412',
     night: ['#231A10', '#E3C08C'],
-    texture: 'kraft',
   },
   midnight: {
     name: 'midnight',
     a: '#101A3A',
     b: '#F2C14E',
     night: ['#080D1F', '#F2C14E'],
-    texture: 'grid',
   },
   cherry: {
     name: 'cherry',
     a: '#FBE3E4',
     b: '#A3112B',
     night: ['#2A0A10', '#FF6B80'],
-    texture: 'linen',
   },
   graphite: {
     name: 'graphite',
     a: '#E8E8E6',
     b: '#1B1B1B',
     night: ['#161616', '#EDEDED'],
-    texture: 'plain',
   },
   sand: {
     name: 'sand',
     a: '#F3E6CC',
     b: '#7A4A1D',
     night: ['#251C12', '#E9C58F'],
-    texture: 'linen',
   },
   ocean: {
     name: 'ocean',
     a: '#CFEFF2',
     b: '#0B5563',
     night: ['#07242A', '#5FD6E6'],
-    texture: 'lined',
   },
   neon: {
     name: 'neon',
     a: '#1A0B2E',
     b: '#39FF9F',
     night: ['#12071F', '#39FF9F'],
-    texture: 'dots',
   },
   lemon: {
     name: 'lemon',
     a: '#FFF6B8',
     b: '#5C5400',
     night: ['#221F05', '#F5E663'],
-    texture: 'grid',
   },
   coral: {
     name: 'coral',
     a: '#EE7F7D',
     b: '#26221C',
     night: ['#2B1514', '#F29A98'],
-    texture: 'linen',
   },
   marigold: {
     name: 'marigold',
     a: '#F2D56B',
     b: '#26221C',
     night: ['#262006', '#F2D56B'],
-    texture: 'grid',
   },
   cobalt: {
     name: 'cobalt',
     a: '#5B67E8',
     b: '#F7F2E4',
     night: ['#0F1233', '#8F99FF'],
-    texture: 'dots',
   },
   parchment: {
     name: 'parchment',
     a: '#F4F0E6',
     b: '#1E3A8A',
     night: ['#1B1A17', '#C9D3FF'],
-    texture: 'lined',
   },
 };
 
@@ -196,7 +177,7 @@ export type Recipe = z.infer<typeof Recipe>;
 export const names: Record<Block['type'], string> = {
   week: 'weekly wallet',
   survival: 'launch survival',
-  cover: 'cover',
+  cover: 'intro',
   passport: 'passport page',
   stamps: 'stamps page',
   'survival-page': 'survival page',
@@ -553,7 +534,7 @@ export const gallery: Entry[] = [
     ],
   ),
   entry(
-    'Weekend notebook',
+    'Weekend story',
     'ice',
     'me',
     ['wallet', 'weekly'],
@@ -656,6 +637,14 @@ export function save(recipe: Recipe): void {
     (item) => encode(item) !== encode(recipe),
   );
   localStorage.setItem(savedKey, JSON.stringify([recipe, ...rest].slice(0, 24)));
+  window.dispatchEvent(new Event('storage'));
+}
+
+export function forget(recipe: Recipe): void {
+  const rest = parseSaved(localStorage.getItem(savedKey) ?? '[]').filter(
+    (item) => encode(item) !== encode(recipe),
+  );
+  localStorage.setItem(savedKey, JSON.stringify(rest));
   window.dispatchEvent(new Event('storage'));
 }
 

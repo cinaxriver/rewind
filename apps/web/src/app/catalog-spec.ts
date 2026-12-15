@@ -30,8 +30,8 @@ const metrics = ['wallet', 'sol', 'trades', 'best', 'alive7', 'alive30'];
 export const specs: Spec[] = [
   {
     type: 'cover',
-    name: 'cover',
-    about: 'Notebook cover. No parameters.',
+    name: 'intro',
+    about: 'Opening frame with the title. No parameters.',
     controls: [],
     presets: [{}],
   },
@@ -500,11 +500,11 @@ export const specs: Spec[] = [
   },
 ];
 
-export const groups = ['all', 'pages', 'text', 'numbers', 'charts', 'objects'] as const;
+export const groups = ['all', 'frames', 'text', 'numbers', 'charts', 'objects'] as const;
 export type Group = (typeof groups)[number];
 
 const members: Record<Exclude<Group, 'all'>, string[]> = {
-  pages: ['cover', 'passport', 'stamps', 'survival-page'],
+  frames: ['cover', 'passport', 'stamps', 'survival-page'],
   text: [
     'title',
     'quote',

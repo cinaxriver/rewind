@@ -8,7 +8,7 @@ import { encode, isData, names, save, skinIds, skins, type Recipe, type SkinId }
 import { sound } from './sound';
 
 const examples = [
-  { icon: '◐', name: 'My week', text: 'turn my trades this week into a notebook', skin: 'candy' },
+  { icon: '◐', name: 'My week', text: 'turn my trades this week into a story', skin: 'candy' },
   {
     icon: '▲',
     name: 'Launch report',
@@ -16,7 +16,7 @@ const examples = [
     skin: 'ice',
   },
   { icon: '✦', name: 'Stamps', text: 'only stamps and stickers', skin: 'pistachio' },
-  { icon: '●', name: 'Passport', text: 'a short cover and a passport page', skin: 'candy' },
+  { icon: '●', name: 'Passport', text: 'a short intro and a passport frame', skin: 'candy' },
   {
     icon: '■',
     name: 'Memecoin',
@@ -32,13 +32,13 @@ const examples = [
   {
     icon: '★',
     name: 'Versus',
-    text: 'a notebook comparing my wallet to SOL',
+    text: 'a story comparing my wallet to SOL',
     skin: 'candy',
   },
   {
     icon: '☰',
     name: 'Everything',
-    text: 'all pages: cover, passport, stamps, launches',
+    text: 'all frames: intro, passport, stamps, launches',
     skin: 'pistachio',
   },
 ] as const;
@@ -46,7 +46,7 @@ const examples = [
 const quick = [
   'Make it more colorful',
   'Show only this week',
-  'Add a launch page',
+  'Add a launch frame',
   'Change the skin',
 ];
 
@@ -55,7 +55,7 @@ const rules: [RegExp, string][] = [
   [/launch|pump|meme|alive|survival/i, 'launch data'],
   [/sol\b|price|compare|versus/i, 'SOL price'],
   [/color|skin|candy|pistachio|ice/i, 'skin'],
-  [/cover|passport|page/i, 'pages'],
+  [/intro|cover|passport|frame/i, 'frames'],
 ];
 
 function hints(text: string): string[] {
@@ -93,7 +93,7 @@ function Go({ off, busy }: { off: boolean; busy: boolean }): ReactNode {
       type="submit"
       disabled={off}
       whileTap={{ y: 3 }}
-      className="rounded-[4px] bg-rw-ink px-6 py-3 text-sm font-extrabold text-rw-bg shadow-[0_5px_0_var(--rw-code)] disabled:opacity-40"
+      className="rounded-full bg-[#d9d4ff] px-6 py-3 text-sm font-extrabold text-black disabled:opacity-40"
     >
       {busy ? 'building…' : 'create'}
     </motion.button>
@@ -133,7 +133,7 @@ export function Composer({
   return (
     <form
       onSubmit={submit}
-      className={`flex flex-col gap-3 rounded-[20px] bg-rw-band p-4 shadow-[0_10px_0_var(--rw-code)] ${big ? 'mx-auto w-full max-w-2xl' : ''}`}
+      className={`flex flex-col gap-3 rounded-[28px] bg-white/10 p-3 ring-1 ring-white/15 backdrop-blur-xl ${big ? 'mx-auto w-full max-w-2xl' : ''}`}
     >
       <textarea
         value={text}
@@ -142,7 +142,7 @@ export function Composer({
         rows={big ? 3 : 2}
         aria-label="say what you want to see"
         placeholder={placeholder}
-        className={`resize-none rounded-[14px] bg-rw-bg px-5 py-4 outline-none placeholder:text-rw-muted ${big ? 'text-xl' : 'text-base'}`}
+        className={`resize-none rounded-[20px] bg-black/30 px-5 py-4 placeholder:text-rw-muted ${big ? 'text-xl' : 'text-base'}`}
       />
       <div className="flex min-h-8 items-center justify-between gap-3">
         <Hints text={text} />
@@ -187,7 +187,7 @@ export function Examples({
   );
 }
 
-const steps = ['fetching data', 'picking blocks', 'drawing pages'];
+const steps = ['fetching data', 'picking blocks', 'drawing frames'];
 
 function dot(k: number, step: number): string {
   if (k < step) {
@@ -221,7 +221,7 @@ export function Building(): ReactNode {
             transition={{ type: 'spring', stiffness: 120, damping: 12, delay: 0.3 + k * 0.7 }}
             className="absolute inset-x-6 bottom-0 h-40 rounded-[10px] border-2 border-sk-b bg-sk-a shadow-[0_8px_0_var(--sk-b)]"
           >
-            <span className="rw-label m-4 block !text-sk-b">page {k + 1}</span>
+            <span className="rw-label m-4 block !text-sk-b">frame {k + 1}</span>
           </motion.div>
         ))}
       </div>
@@ -254,6 +254,7 @@ export function SkinPicker({
           key={id}
           type="button"
           aria-label={skins[id].name}
+          aria-pressed={value === id}
           onClick={() => {
             sound.pop();
             sound.buzz(8);
@@ -270,7 +271,7 @@ export function SkinPicker({
           }}
           className="flex h-14 w-20 items-end justify-center rounded-[10px] border-2 pb-1"
         >
-          <span className="rw-label !text-[10px]" style={{ color: skins[id].b }}>
+          <span className="rw-label !text-[11px]" style={{ color: skins[id].b }}>
             {skins[id].name}
           </span>
         </motion.button>
@@ -285,16 +286,16 @@ export function IdCard({ recipe }: { recipe: Recipe }): ReactNode {
     .filter((block) => isData(block.type))
     .map((block) => names[block.type]);
   return (
-    <div className="skin-candy flex flex-col gap-3 rounded-[14px] border-2 border-rw-ink p-5">
-      <p className="rw-label">recipe id</p>
+    <div className={`skin-${recipe.skin} rw-bold flex flex-col gap-3 rounded-[22px] p-5`}>
+      <p className="rw-label !text-[inherit] opacity-70">recipe</p>
       <p className="text-2xl font-black leading-tight">{recipe.title}</p>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-        <dt className="rw-label">skin</dt>
+        <dt className="rw-label !text-[inherit] opacity-70">skin</dt>
         <dd className="font-bold">{skins[recipe.skin].name}</dd>
-        <dt className="rw-label">pages</dt>
+        <dt className="rw-label !text-[inherit] opacity-70">frames</dt>
         <dd className="font-bold">{pages}</dd>
-        <dt className="rw-label">veri</dt>
-        <dd className="font-bold">{used.length > 0 ? used.join(', ') : 'yok'}</dd>
+        <dt className="rw-label !text-[inherit] opacity-70">data</dt>
+        <dd className="font-bold">{used.length > 0 ? used.join(', ') : 'none'}</dd>
       </dl>
     </div>
   );

@@ -1,10 +1,12 @@
-import { corner, pick, seeded, shade, type Ctx, type Of, type Paint } from './blocks';
+import { pick, seeded, shade, type Ctx, type Of, type Paint } from './blocks';
 import { pairs } from './extras';
 import {
-  grain,
+  counted,
   label,
   mix,
-  paper,
+  cascade,
+  phase,
+  pop,
   rounded,
   tall,
   write,
@@ -15,46 +17,38 @@ import {
 
 type Box = [number, number, number, number];
 
-function perforated(g: Pen, box: Box, color: string): void {
-  const [x, y, w, h] = box;
-  g.fillStyle = color;
-  g.beginPath();
-  for (let k = 0; k <= w; k += 2.4) {
-    g.moveTo(x + k, y - 0.1);
-    g.arc(x + k, y - 0.1, 0.75, 0, Math.PI * 2);
-    g.moveTo(x + k, y + h + 0.1);
-    g.arc(x + k, y + h + 0.1, 0.75, 0, Math.PI * 2);
-  }
-  for (let k = 0; k <= h; k += 2.4) {
-    g.moveTo(x - 0.1, y + k);
-    g.arc(x - 0.1, y + k, 0.75, 0, Math.PI * 2);
-    g.moveTo(x + w + 0.1, y + k);
-    g.arc(x + w + 0.1, y + k, 0.75, 0, Math.PI * 2);
-  }
-  g.fill();
-}
-
 function visa(g: Pen, p: Palette, f: Fonts, box: Box, spec: [string, string, string]): void {
   const [x, y, w, h] = box;
-  g.fillStyle = spec[2];
-  g.fillRect(x, y, w, h);
-  perforated(g, box, p.a);
-  label(g, f, 'visa 2027', [x + 3, y + 6], mix(p.b, spec[2], 0.7));
-  write(g, spec[0].toUpperCase(), x + 3, y + 16, { size: 6.4, family: f.num, color: p.b });
-  label(g, f, spec[1], [x + 3, y + h - 4], mix(p.b, spec[2], 0.7));
+  const tone = g.createLinearGradient(x, y, x + w, y + h);
+  tone.addColorStop(0, mix(spec[2], p.a, 0.22));
+  tone.addColorStop(1, mix(p.alt, p.a, 0.12));
+  g.fillStyle = tone;
+  rounded(g, box, 3);
+  g.fill();
+  g.lineWidth = 0.5;
+  g.strokeStyle = spec[2];
+  g.stroke();
+  label(g, f, 'visa 2027', [x + w / 2, y + 7, 'center'], p.soft);
+  write(g, spec[0].toUpperCase(), x + w / 2, y + 17, {
+    size: 6.4,
+    family: f.num,
+    color: p.b,
+    align: 'center',
+  });
+  label(g, f, spec[1], [x + w / 2, y + h - 4, 'center'], p.soft);
 }
 
 const washes = ['#CFE3DA', '#EBCFCF', '#D9D3E6', '#F1E8BE'];
 
 export function visas(block: Of<'visas'>, ctx: Ctx): Paint {
-  return (g, p, f) => {
-    paper(g, p);
-    corner(g, p, f, 'visas');
-    write(g, pick(block.text, 'Collected stamps'), 8, 30, {
-      size: 8,
+  return (g, p, f, t) => {
+    write(g, pick(block.text, 'Collected stamps'), 50, 32, {
+      size: 7,
       family: f.sans,
-      weight: 800,
+      weight: 900,
       color: p.b,
+      align: 'center',
+      max: 92,
     });
     const fallback: [string, string][] = [
       ['trades', 'this week'],
@@ -65,31 +59,49 @@ export function visas(block: Of<'visas'>, ctx: Ctx): Paint {
     const rows = pairs(block.items, fallback).slice(0, 6);
     rows.forEach(([name, note], k) => {
       const box: Box = [9 + (k % 2) * 43, 42 + Math.floor(k / 2) * 30, 38, 26];
-      const wash = mix(shade(block.tone, p, 'brand'), washes[k % 4] ?? p.a, 0.12);
-      visa(g, p, f, box, [name, note, wash]);
+      const wash = mix(shade(block.tone, p, 'brand'), washes[k % 4] ?? p.a, 0.6);
+      const e = cascade(t, k, rows.length);
+      pop(g, { x: box[0] + box[2] / 2, y: box[1] + box[3] / 2, e }, () =>
+        visa(g, p, f, box, [name, note, wash]),
+      );
     });
+    g.globalAlpha = phase(t, 0.7, 0.3);
     write(
       g,
       pick(block.sub, ctx.data.week ? 'visa stamps for what you did' : 'collect them all'),
-      8,
+      50,
       tall - 10,
       {
         size: 3.4,
         family: f.sans,
         color: p.soft,
+        align: 'center',
       },
     );
   };
 }
 
-function row(g: Pen, p: Palette, f: Fonts, at: number, spec: [string, string, string]): void {
+function row(
+  g: Pen,
+  p: Palette,
+  f: Fonts,
+  at: number,
+  spec: { texts: [string, string, string]; e: number },
+): void {
+  const { texts, e } = spec;
+  g.globalAlpha = e;
   g.fillStyle = mix(p.b, p.a, 0.2);
   g.fillRect(8, at, 84, 0.25);
-  write(g, spec[0], 8, at + 26, { size: 26, family: f.num, color: p.b, weight: 300 });
-  g.fillStyle = spec[2];
-  rounded(g, [56, at + 14, 36, 8], 4);
+  write(g, shownCount(texts[0], e), 8, at + 26 + (1 - e) * 8, {
+    size: 22,
+    family: f.num,
+    color: p.b,
+    weight: 800,
+  });
+  g.fillStyle = texts[2];
+  rounded(g, [62, at + 12, 30, 8], 4);
   g.fill();
-  write(g, spec[1], 74, at + 19.6, {
+  write(g, texts[1], 77, at + 17.6, {
     size: 3.6,
     family: f.sans,
     weight: 700,
@@ -98,15 +110,20 @@ function row(g: Pen, p: Palette, f: Fonts, at: number, spec: [string, string, st
   });
 }
 
+function shownCount(text: string, e: number): string {
+  const unit = text.endsWith('%') ? '%' : '';
+  return `${counted(text.replace('%', ''), e)}${unit}`;
+}
+
 export function tally(block: Of<'tally'>, ctx: Ctx): Paint {
-  return (g, p, f) => {
-    paper(g, p);
-    corner(g, p, f, 'tally');
-    write(g, pick(block.text, 'Your week, by the numbers.'), 8, 28, {
+  return (g, p, f, t) => {
+    write(g, pick(block.text, 'Your week, by the numbers.'), 50, 28, {
       size: 5.2,
       family: f.sans,
       weight: 700,
       color: p.b,
+      align: 'center',
+      max: 92,
     });
     const week = ctx.data.week;
     const fallback: [string, string][] = week
@@ -123,7 +140,12 @@ export function tally(block: Of<'tally'>, ctx: Ctx): Paint {
     const colors = [shade(block.tone, p, 'down'), shade('sun', p, 'sun'), shade('up', p, 'up')];
     pairs(block.items, fallback)
       .slice(0, 3)
-      .forEach(([value, name], k) => row(g, p, f, 38 + k * 28, [value, name, colors[k] ?? p.b]));
+      .forEach(([value, name], k) =>
+        row(g, p, f, 38 + k * 28, {
+          texts: [value, name, colors[k] ?? p.b],
+          e: cascade(t, k, 3, 0.45),
+        }),
+      );
   };
 }
 
@@ -147,9 +169,7 @@ function shape(kind: string, x: number, y: number): number {
 }
 
 export function halftone(block: Of<'halftone'>, ctx: Ctx): Paint {
-  return (g, p, f) => {
-    paper(g, p);
-    corner(g, p, f, 'halftone');
+  return (g, p, f, t) => {
     const color = shade(block.tone, p, 'brand');
     const kind = block.kind ?? 'orb';
     const jitter = seeded(`ht${block.seed ?? 0}`);
@@ -160,15 +180,18 @@ export function halftone(block: Of<'halftone'>, ctx: Ctx): Paint {
           0,
           Math.min(1, shape(kind, x, y) + (jitter(x * 7 + y) - 0.5) * 0.25),
         );
-        dot(g, [x, y], 0.18 + weight * 1.45, weight > 0.04 ? color : mix(p.b, p.a, 0.25));
+        const e = phase(t, Math.hypot(x - 50, y - tall / 2) / 120, 0.55);
+        dot(g, [x, y], (0.18 + weight * 1.45) * e, weight > 0.04 ? color : mix(p.b, p.a, 0.25));
       }
     }
-    grain(g, p.b, 800, 0.05);
-    write(g, pick(block.text, ctx.data.week?.word ?? 'rewind').toUpperCase(), 8, tall - 14, {
-      size: 7,
+    g.globalAlpha = phase(t, 0.7, 0.3);
+    write(g, pick(block.text, ctx.data.week?.word ?? 'rewind').toUpperCase(), 50, tall - 14, {
+      size: 8,
       family: f.num,
       color: p.b,
+      align: 'center',
+      max: 92,
     });
-    label(g, f, pick(block.sub, kind), [8, tall - 8], p.soft);
+    label(g, f, pick(block.sub, kind), [50, tall - 8, 'center'], p.soft);
   };
 }

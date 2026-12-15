@@ -1,12 +1,14 @@
-import { corner, pick, shade, type Ctx, type Of, type Paint } from './blocks';
+import { pick, shade, type Ctx, type Of, type Paint } from './blocks';
 import { range } from './cards';
 import {
+  counted,
   empty,
   hue,
   label,
   mix,
-  paper,
   paragraph,
+  cascade,
+  phase,
   rounded,
   share,
   sign,
@@ -117,12 +119,17 @@ function compareLines(g: Pen, p: Palette, f: Fonts, mode: string, data: Data): v
   }
 }
 
-function statCard(g: Pen, p: Palette, f: Fonts, spec: { block: Of<'stats'>; r: Reading }): void {
+function statCard(
+  g: Pen,
+  p: Palette,
+  f: Fonts,
+  spec: { block: Of<'stats'>; r: Reading; e: number },
+): void {
   const { block, r } = spec;
   const color = block.tone ? shade(block.tone, p, 'brand') : readingColor(p, r);
   panel(g, p, [8, 24, 84, 58]);
   label(g, f, pick(block.text, r.name), [14, 34], p.soft);
-  const text = `${r.text}${block.unit ?? r.unit}`;
+  const text = `${counted(r.text, spec.e)}${block.unit ?? r.unit}`;
   write(g, text, 14, 68, { size: text.length > 6 ? 20 : 28, family: f.num, color });
   if (block.arrow !== false && r.signed) {
     arrow(g, [82, 38], r.value >= 0, color);
@@ -130,46 +137,43 @@ function statCard(g: Pen, p: Palette, f: Fonts, spec: { block: Of<'stats'>; r: R
 }
 
 export function stats(block: Of<'stats'>, ctx: Ctx): Paint {
-  return (g, p, f) => {
-    paper(g, p);
-    corner(g, p, f, 'number');
+  return (g, p, f, t) => {
     const metric = block.metric ?? defaultMetric(ctx.data);
     const r = reading(ctx.data, metric);
     if (!r) {
       empty(g, p, f, 'No data for this number. Paste your wallet.');
       return;
     }
-    statCard(g, p, f, { block, r });
+    statCard(g, p, f, { block, r, e: phase(t, 0.1, 0.7) });
     compareLines(g, p, f, block.compare ?? (metric === 'wallet' ? 'sol' : 'none'), ctx.data);
-    const sub = { size: 3.6, family: f.sans, color: p.soft };
-    paragraph(g, pick(block.sub, range()), [8, 108, 84], sub);
+    const sub = { size: 3.6, family: f.sans, color: p.soft, align: 'center' as const };
+    paragraph(g, pick(block.sub, range()), [50, 108, 84], sub);
   };
 }
 
-const scales = { m: 0.8, l: 1, xl: 1.25 } as const;
+const scales = { m: 1.1, l: 1.4, xl: 1.7 } as const;
 
 export function counter(block: Of<'counter'>, ctx: Ctx): Paint {
-  return (g, p, f) => {
-    paper(g, p);
-    corner(g, p, f, 'counter');
+  return (g, p, f, t) => {
     const r = reading(ctx.data, block.metric ?? defaultMetric(ctx.data));
     if (!r) {
       empty(g, p, f, 'No data for this counter.');
       return;
     }
-    const chars = Array.from(r.text.replace(',', '.').replace('%', ''));
-    const scale = scales[block.size ?? 'l'] * Math.min(1, 6 / chars.length);
+    const text = r.text.replace(',', '.').replace('%', '');
+    const chars = Array.from(counted(text, phase(t, 0.1, 0.8)).padStart(text.length));
+    const scale = Math.min(scales[block.size ?? 'l'], (88 / chars.length - 1.6) / 13);
     const w = 13 * scale;
     const h = 22 * scale;
     const start = 50 - (chars.length * (w + 1.6) - 1.6) / 2;
     chars.forEach((char, k) => {
-      g.fillStyle = shade(block.tone, p, 'ink');
+      g.fillStyle = mix(shade(block.tone, p, 'brand'), p.a, 0.22);
       rounded(g, [start + k * (w + 1.6), 56 - h / 2, w, h], 1.6);
       g.fill();
       write(g, char, start + k * (w + 1.6) + w / 2, 56 + h * 0.3, {
         size: 18 * scale,
         family: f.num,
-        color: p.a,
+        color: shade(block.tone, p, 'brand'),
         align: 'center',
       });
     });
@@ -205,7 +209,8 @@ export function plot(data: Series, box: Box): (value: number) => number {
   return (value) => box[1] + box[3] - ((value - low) / span) * box[3];
 }
 
-function lineChart(g: Pen, p: Palette, data: Series, color: string): void {
+function lineChart(g: Pen, p: Palette, data: Series, spec: { color: string; t: number }): void {
+  const { color } = spec;
   const box: Box = [10, 36, 80, 56];
   const y = plot(data, box);
   const x = (k: number): number => box[0] + (k / Math.max(1, data.values.length - 1)) * box[2];
@@ -215,6 +220,10 @@ function lineChart(g: Pen, p: Palette, data: Series, color: string): void {
   g.moveTo(box[0], y(0));
   g.lineTo(box[0] + box[2], y(0));
   g.stroke();
+  g.save();
+  g.beginPath();
+  g.rect(0, 0, 10 + 82 * phase(spec.t, 0, 0.85), 200);
+  g.clip();
   g.strokeStyle = color;
   g.lineWidth = 1.1;
   g.lineJoin = 'round';
@@ -223,30 +232,38 @@ function lineChart(g: Pen, p: Palette, data: Series, color: string): void {
     k === 0 ? g.moveTo(x(k), y(value)) : g.lineTo(x(k), y(value)),
   );
   g.stroke();
+  g.restore();
   const end = data.values.length - 1;
+  g.globalAlpha = phase(spec.t, 0.8, 0.2);
   g.fillStyle = color;
   g.beginPath();
   g.arc(x(end), y(data.values[end] ?? 0), 1.8, 0, Math.PI * 2);
   g.fill();
+  g.globalAlpha = 1;
 }
 
-function barChart(g: Pen, p: Palette, data: Series, color: string): void {
+function barChart(g: Pen, p: Palette, data: Series, spec: { color: string; t: number }): void {
+  const { color } = spec;
   const box: Box = [10, 36, 80, 56];
   const y = plot(data, box);
   const slot = box[2] / data.daily.length;
   data.daily.forEach((value, k) => {
     g.fillStyle = data.signed ? hue(p, value) : color;
-    const top = Math.min(y(value), y(0));
-    rounded(
-      g,
-      [box[0] + k * slot + slot * 0.15, top, slot * 0.7, Math.max(0.8, Math.abs(y(value) - y(0)))],
-      1,
-    );
+    const grown = Math.max(0.8, Math.abs(y(value) - y(0)) * cascade(spec.t, k, data.daily.length));
+    const top = y(value) < y(0) ? y(0) - grown : y(0);
+    rounded(g, [box[0] + k * slot + slot * 0.15, top, slot * 0.7, grown], 1);
     g.fill();
   });
 }
 
-function donut(g: Pen, p: Palette, f: Fonts, ratio: number, color: string): void {
+function donut(
+  g: Pen,
+  p: Palette,
+  f: Fonts,
+  spec: { ratio: number; color: string; t: number },
+): void {
+  const { color } = spec;
+  const ratio = spec.ratio * phase(spec.t, 0, 0.8);
   g.lineWidth = 8;
   g.strokeStyle = mix(p.b, p.a, 0.15);
   g.beginPath();
@@ -266,11 +283,13 @@ function donut(g: Pen, p: Palette, f: Fonts, ratio: number, color: string): void
   });
 }
 
-function heat(g: Pen, p: Palette, data: Series, color: string): void {
+function heat(g: Pen, p: Palette, data: Series, spec: { color: string; t: number }): void {
+  const { color } = spec;
   const slot = 80 / data.daily.length;
   const top = Math.max(...data.daily.map((value) => Math.abs(value)), 0.0001);
   data.daily.forEach((value, k) => {
-    g.globalAlpha = 0.2 + 0.8 * (Math.abs(value) / top);
+    g.globalAlpha =
+      (0.2 + 0.8 * (Math.abs(value) / top)) * cascade(spec.t, k, data.daily.length, 0.2);
     g.fillStyle = data.signed ? hue(p, value) : color;
     rounded(g, [10 + k * slot + 0.6, 40, slot - 1.2, 40], 1.6);
     g.fill();
@@ -282,27 +301,25 @@ function drawChart(
   g: Pen,
   p: Palette,
   f: Fonts,
-  spec: { kind: string; data: Series; color: string },
+  spec: { kind: string; data: Series; color: string; t: number },
 ): void {
-  const { kind, data, color } = spec;
+  const { kind, data, color, t } = spec;
   if (kind === 'line') {
-    lineChart(g, p, data, color);
+    lineChart(g, p, data, { color, t });
   } else if (kind === 'donut') {
     const ratio = data.signed
       ? data.daily.filter((value) => value > 0).length / data.daily.length
       : (data.values[0] ?? 0) / 100;
-    donut(g, p, f, ratio, color);
+    donut(g, p, f, { ratio, color, t });
   } else if (kind === 'heat') {
-    heat(g, p, data, color);
+    heat(g, p, data, { color, t });
   } else {
-    barChart(g, p, data, color);
+    barChart(g, p, data, { color, t });
   }
 }
 
 export function chart(block: Of<'chart'>, ctx: Ctx): Paint {
-  return (g, p, f) => {
-    paper(g, p);
-    corner(g, p, f, 'chart');
+  return (g, p, f, t) => {
     const source = block.source ?? (ctx.data.week ? 'wallet' : 'launch');
     const data = series(ctx.data, source);
     if (!data) {
@@ -310,22 +327,24 @@ export function chart(block: Of<'chart'>, ctx: Ctx): Paint {
       return;
     }
     const color = shade(block.tone, p, 'brand');
-    write(g, pick(block.text, source === 'wallet' ? 'weekly path' : 'launches'), 8, 26, {
+    write(g, pick(block.text, source === 'wallet' ? 'weekly path' : 'launches'), 50, 26, {
       size: 6,
       family: f.sans,
       weight: 900,
       color: p.b,
+      align: 'center',
     });
-    drawChart(g, p, f, { kind: block.kind ?? 'line', data, color });
+    drawChart(g, p, f, { kind: block.kind ?? 'line', data, color, t });
     const names = block.kind === 'donut' ? [] : data.labels;
     names.forEach((name, k) => {
       const slot = 80 / data.labels.length;
       label(g, f, name.slice(0, 6), [10 + k * slot + slot / 2, 100, 'center'], p.soft);
     });
-    paragraph(g, pick(block.sub, range()), [8, 112, 84], {
+    paragraph(g, pick(block.sub, range()), [50, 112, 84], {
       size: 3.4,
       family: f.sans,
       color: p.soft,
+      align: 'center',
     });
   };
 }

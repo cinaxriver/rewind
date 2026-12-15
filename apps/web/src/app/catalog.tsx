@@ -45,13 +45,13 @@ function Canvas({
     canvas.width = width * 2;
     canvas.height = Math.round(width * 2 * (1024 / 768));
     g.setTransform(scale, 0, 0, scale, 0, 0);
-    paint(g, look.p, look.f);
+    paint(g, look.p, look.f, 1);
   }, [paint, look, width]);
   return (
     <canvas
       ref={ref}
-      style={{ width, height: (width * 1024) / 768 }}
-      className="rounded-[6px] rw-lift"
+      style={{ width, height: (width * 1024) / 768, background: look.p.a, color: look.p.b }}
+      className="rounded-[6px]"
     />
   );
 }
@@ -92,12 +92,13 @@ function Chip({ on, label, set }: { on: boolean; label: string; set: () => void 
   return (
     <motion.button
       type="button"
+      aria-pressed={on}
       whileTap={{ y: 2, scale: 0.95 }}
       onClick={() => {
         sound.pop();
         set();
       }}
-      className={`rounded-[4px] px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.08em] ${on ? 'bg-rw-ink text-rw-bg' : 'border-2 border-rw-line text-rw-muted'}`}
+      className={`rounded-[4px] px-3 py-1.5 font-mono text-xs font-bold uppercase tracking-[0.08em] ${on ? 'bg-rw-ink text-rw-bg' : 'border-2 border-rw-line text-rw-muted'}`}
     >
       {label}
     </motion.button>
@@ -184,13 +185,13 @@ function Entry({
       value={text}
       rows={3}
       onChange={(event) => change(event.target.value)}
-      className="w-full resize-none rounded-[4px] border-2 border-rw-line bg-transparent px-2 py-1 text-sm outline-none focus:border-rw-ink"
+      className="w-full resize-none rounded-[4px] border-2 border-rw-line bg-transparent px-2 py-1 text-sm focus:border-rw-ink"
     />
   ) : (
     <input
       value={text}
       onChange={(event) => change(event.target.value)}
-      className="w-full rounded-[4px] border-2 border-rw-line bg-transparent px-2 py-1 text-sm outline-none focus:border-rw-ink"
+      className="w-full rounded-[4px] border-2 border-rw-line bg-transparent px-2 py-1 text-sm focus:border-rw-ink"
     />
   );
 }
@@ -264,7 +265,7 @@ function useLook(skin: SkinId, night: boolean): Look | null {
     }
     const p = skinPalette(skin, night);
     const recipe: Recipe = {
-      title: 'Sample notebook',
+      title: 'Sample story',
       container: 'notebook',
       skin,
       blocks: [{ type: 'cover' }],
@@ -280,17 +281,18 @@ function Tile({ spec, look, open }: { spec: Spec; look: Look; open: () => void }
       whileHover={{ y: -5 }}
       whileTap={{ y: 2, scale: 0.98 }}
       transition={{ type: 'spring', stiffness: 420, damping: 22 }}
-      onPointerEnter={() => sound.tick()}
       onClick={() => {
         sound.pop();
         open();
       }}
-      className="flex flex-col gap-3 rounded-[14px] bg-rw-band p-4 text-left"
+      className="flex flex-col gap-3 rounded-[22px] bg-white/10 p-4 text-left ring-1 ring-white/15 backdrop-blur-md"
     >
       <Preview spec={spec} params={spec.presets[0] ?? {}} look={look} width={168} />
       <span className="flex flex-col gap-0.5">
         <span className="text-[17px] font-bold tracking-tight">{spec.name}</span>
-        <span className="rw-quiet line-clamp-2 text-[13px]">{spec.about}</span>
+        <span className="rw-quiet line-clamp-2 !text-[inherit] text-[13px] opacity-70">
+          {spec.about}
+        </span>
       </span>
     </motion.button>
   );
@@ -308,6 +310,13 @@ function useParams(
 function useKeys(close: () => void, step: (by: number) => void): void {
   useEffect(() => {
     const keys = (event: KeyboardEvent): void => {
+      if (
+        event.key !== 'Escape' &&
+        event.target instanceof HTMLElement &&
+        event.target.closest('input, textarea, select') !== null
+      ) {
+        return;
+      }
       const moves: Record<string, () => void> = {
         Escape: close,
         ArrowRight: () => step(1),
@@ -367,6 +376,33 @@ function Workbench({
   );
 }
 
+function Panel({
+  spec,
+  look,
+  step,
+  close,
+}: {
+  spec: Spec;
+  look: Look;
+  step: (by: number) => void;
+  close: () => void;
+}): ReactNode {
+  const [params, setParams, set] = useParams(spec);
+  return (
+    <motion.section
+      initial={{ y: 40, scale: 0.97, opacity: 0 }}
+      animate={{ y: 0, scale: 1, opacity: 1 }}
+      exit={{ y: 30, opacity: 0 }}
+      transition={{ type: 'spring', stiffness: 260, damping: 26 }}
+      onClick={(event) => event.stopPropagation()}
+      className="rw-lift flex max-h-[90dvh] w-full max-w-5xl flex-col gap-6 overflow-y-auto rounded-[18px] bg-rw-bg p-6 text-rw-ink"
+    >
+      <Heading spec={spec} step={step} close={close} />
+      <Workbench spec={spec} look={look} state={[params, setParams]} set={set} />
+    </motion.section>
+  );
+}
+
 function Detail({
   spec,
   look,
@@ -382,29 +418,21 @@ function Detail({
   step: (by: number) => void;
   close: () => void;
 }): ReactNode {
-  const [params, setParams, set] = useParams(spec);
   useKeys(close, step);
   return (
-    <motion.div
+    <motion.dialog
+      open
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className={`rw skin-${skin} fixed inset-0 z-[60] grid place-items-center !bg-black/40 p-4 backdrop-blur-sm`}
+      aria-modal="true"
+      aria-label={spec.name}
+      className={`rw skin-${skin} fixed inset-0 z-[60] m-0 grid h-dvh max-h-none w-dvw max-w-none place-items-center border-0 !bg-black/40 p-4 backdrop-blur-sm`}
       data-night={night}
       onClick={close}
     >
-      <motion.section
-        initial={{ y: 40, scale: 0.97, opacity: 0 }}
-        animate={{ y: 0, scale: 1, opacity: 1 }}
-        exit={{ y: 30, opacity: 0 }}
-        transition={{ type: 'spring', stiffness: 260, damping: 26 }}
-        onClick={(event) => event.stopPropagation()}
-        className="rw-lift flex max-h-[90dvh] text-rw-ink w-full max-w-5xl flex-col gap-6 overflow-y-auto rounded-[18px] bg-rw-bg p-6"
-      >
-        <Heading spec={spec} step={step} close={close} />
-        <Workbench spec={spec} look={look} state={[params, setParams]} set={set} />
-      </motion.section>
-    </motion.div>
+      <Panel spec={spec} look={look} step={step} close={close} />
+    </motion.dialog>
   );
 }
 
@@ -474,6 +502,42 @@ function Intro(): ReactNode {
   );
 }
 
+function Popup({
+  current,
+  look,
+  skin,
+  night,
+  step,
+  close,
+}: {
+  current: Spec | undefined;
+  look: Look | null;
+  skin: SkinId;
+  night: boolean;
+  step: (by: number) => void;
+  close: () => void;
+}): ReactNode {
+  if (typeof document === 'undefined') {
+    return null;
+  }
+  return createPortal(
+    <AnimatePresence>
+      {look && current ? (
+        <Detail
+          key={current.type}
+          spec={current}
+          look={look}
+          skin={skin}
+          night={night}
+          step={step}
+          close={close}
+        />
+      ) : null}
+    </AnimatePresence>,
+    document.body,
+  );
+}
+
 export function Catalog(): ReactNode {
   const [skin, setSkin] = useState<SkinId>('candy');
   const [night, setNight] = useState(false);
@@ -495,22 +559,14 @@ export function Catalog(): ReactNode {
         <Filters group={group} set={setGroup} />
       </div>
       <Grid look={look} list={visible} open={setOpen} />
-      {createPortal(
-        <AnimatePresence>
-          {look && current ? (
-            <Detail
-              key={current.type}
-              spec={current}
-              look={look}
-              skin={skin}
-              night={night || dark}
-              step={step}
-              close={() => setOpen(null)}
-            />
-          ) : null}
-        </AnimatePresence>,
-        document.body,
-      )}
+      <Popup
+        current={current}
+        look={look}
+        skin={skin}
+        night={night || dark}
+        step={step}
+        close={() => setOpen(null)}
+      />
     </Shell>
   );
 }

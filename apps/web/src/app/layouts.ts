@@ -1,9 +1,11 @@
-import { corner, pick, seeded, shade, type Ctx, type Of, type Paint } from './blocks';
+import { pick, seeded, shade, type Ctx, type Of, type Paint } from './blocks';
 import {
   empty,
   hue,
   label,
-  paper,
+  cascade,
+  phase,
+  pop,
   rounded,
   sign,
   steps,
@@ -39,34 +41,39 @@ function rowsOf(items: string[] | undefined, data: Data): Row[] {
 }
 
 export function timeline(block: Of<'timeline'>, ctx: Ctx): Paint {
-  return (g, p, f) => {
-    paper(g, p);
-    corner(g, p, f, 'timeline');
+  return (g, p, f, t) => {
     const rows = rowsOf(block.items, ctx.data);
     if (rows.length === 0) {
       empty(g, p, f, 'The timeline needs data or lines.');
       return;
     }
-    write(g, pick(block.text, 'your week'), 8, 26, {
+    write(g, pick(block.text, 'your week'), 50, 26, {
       size: 6,
       family: f.sans,
       weight: 900,
       color: p.b,
+      align: 'center',
     });
-    const gap = Math.min(13, 80 / rows.length);
+    const gap = Math.min(15, 84 / rows.length);
+    const top = 133 / 2 - ((rows.length - 1) * gap) / 2 + 4;
     g.strokeStyle = p.soft;
     g.lineWidth = 0.5;
     g.beginPath();
-    g.moveTo(22, 38);
-    g.lineTo(22, 38 + (rows.length - 1) * gap);
+    g.moveTo(22, top);
+    g.lineTo(22, top + (rows.length - 1) * gap * phase(t, 0, 0.8));
     g.stroke();
-    rows.forEach((row, k) =>
+    rows.forEach((row, k) => {
+      const e = cascade(t, k, rows.length);
+      g.save();
+      g.globalAlpha = e;
+      g.translate((1 - e) * 8, 0);
       dot(g, p, f, {
         row,
-        y: 38 + k * gap,
+        y: top + k * gap,
         color: row.value === null ? shade(block.tone, p, 'brand') : hue(p, row.value),
-      }),
-    );
+      });
+      g.restore();
+    });
   };
 }
 
@@ -74,10 +81,10 @@ function dot(g: Pen, p: Palette, f: Fonts, spec: { row: Row; y: number; color: s
   const { row, y, color } = spec;
   g.fillStyle = color;
   g.beginPath();
-  g.arc(22, y, 2.2, 0, Math.PI * 2);
+  g.arc(22, y, 3, 0, Math.PI * 2);
   g.fill();
-  write(g, row.name, 30, y + 1, { size: 4.2, family: f.sans, weight: 800, color: p.b });
-  write(g, row.note, 92, y + 1, { size: 3.8, family: f.mono, color: p.soft, align: 'right' });
+  write(g, row.name, 31, y + 1.6, { size: 5.2, family: f.sans, weight: 800, color: p.b });
+  write(g, row.note, 92, y + 1.6, { size: 4.4, family: f.mono, color: p.soft, align: 'right' });
 }
 
 function stopsOf(items: string[] | undefined, data: Data): string[] {
@@ -111,25 +118,32 @@ function curve(g: Pen, points: { x: number; y: number }[], dotted: boolean): voi
 }
 
 export function route(block: Of<'route'>, ctx: Ctx): Paint {
-  return (g, p, f) => {
-    paper(g, p);
-    corner(g, p, f, 'route');
+  return (g, p, f, t) => {
     const names = stopsOf(block.items, ctx.data);
     const color = shade(block.tone, p, 'brand');
     const points = names.map((name, k) => ({
       name,
       x: 16 + (68 * k) / (names.length - 1),
-      y: 50 + (k % 2) * 34 + k * 3,
+      y: 54 + (k % 2) * 46 + k * 5,
     }));
-    write(g, pick(block.text, 'route'), 8, 26, {
+    write(g, pick(block.text, 'route'), 50, 26, {
       size: 6,
       family: f.sans,
       weight: 900,
       color: p.b,
+      align: 'center',
     });
     g.strokeStyle = color;
+    g.save();
+    g.beginPath();
+    g.rect(0, 0, 14 + 74 * phase(t, 0, 0.85), 200);
+    g.clip();
     curve(g, points, block.kind !== 'solid');
-    points.forEach((point, k) => marker(g, p, f, { point, k, color }));
+    g.restore();
+    points.forEach((point, k) => {
+      const e = cascade(t, k, points.length, 0.2);
+      pop(g, { x: point.x, y: point.y, e }, () => marker(g, p, f, { point, k, color }));
+    });
   };
 }
 
@@ -142,15 +156,15 @@ function marker(
   const { point, k, color } = spec;
   g.fillStyle = color;
   g.beginPath();
-  g.arc(point.x, point.y, 3.4, 0, Math.PI * 2);
+  g.arc(point.x, point.y, 5, 0, Math.PI * 2);
   g.fill();
-  write(g, String(k + 1), point.x, point.y + 1.3, {
-    size: 3.6,
+  write(g, String(k + 1), point.x, point.y + 1.9, {
+    size: 5.2,
     family: f.num,
     color: p.a,
     align: 'center',
   });
-  label(g, f, point.name.slice(0, 12), [point.x, point.y + (k % 2 ? 11 : -7), 'center'], p.b);
+  label(g, f, point.name.slice(0, 12), [point.x, point.y + (k % 2 ? 14 : -9), 'center'], p.b);
 }
 
 function numberOf(text: string | undefined): number | null {
@@ -179,28 +193,32 @@ function cellColor(p: Palette, mine: string | undefined, other: string | undefin
 }
 
 export function compare(block: Of<'compare'>, ctx: Ctx): Paint {
-  return (g, p, f) => {
-    paper(g, p);
-    corner(g, p, f, 'table');
+  return (g, p, f, t) => {
     const table = tableOf(block.items, ctx.data);
     if (table.length === 0) {
       empty(g, p, f, 'The comparison needs data or lines.');
       return;
     }
     const [left = 'you', right = 'SOL'] = split(pick(block.sub, 'you | SOL'));
-    write(g, pick(block.text, 'comparison'), 8, 26, {
+    write(g, pick(block.text, 'comparison'), 50, 26, {
       size: 6,
       family: f.sans,
       weight: 900,
       color: p.b,
+      align: 'center',
     });
-    label(g, f, left, [66, 38, 'right'], p.soft);
-    label(g, f, right, [92, 38, 'right'], p.soft);
-    table
-      .slice(0, 8)
-      .forEach((row, k) =>
-        line(g, p, f, { row, y: 42 + k * 11, tone: shade(block.tone, p, 'brand') }),
-      );
+    const shown = table.slice(0, 6);
+    const top = 133 / 2 - (shown.length * 17) / 2 + 8;
+    label(g, f, left, [66, top - 3, 'right'], p.soft);
+    label(g, f, right, [88, top - 3, 'right'], p.soft);
+    shown.forEach((row, k) => {
+      const e = cascade(t, k, shown.length);
+      g.save();
+      g.globalAlpha = e;
+      g.translate((1 - e) * -8, 0);
+      line(g, p, f, { row, y: top + k * 17, tone: shade(block.tone, p, 'brand') });
+      g.restore();
+    });
   };
 }
 
@@ -213,18 +231,18 @@ function line(
   const { row, y, tone } = spec;
   g.fillStyle = tone;
   g.globalAlpha = 0.08;
-  rounded(g, [8, y, 84, 9], 1.4);
+  rounded(g, [8, y, 84, 14], 2.4);
   g.fill();
   g.globalAlpha = 1;
-  write(g, row[0] ?? '', 11, y + 6.2, { size: 3.8, family: f.sans, weight: 800, color: p.b });
-  write(g, row[1] ?? '', 66, y + 6.4, {
-    size: 5,
+  write(g, row[0] ?? '', 12, y + 9, { size: 4.8, family: f.sans, weight: 800, color: p.b });
+  write(g, row[1] ?? '', 66, y + 9.6, {
+    size: 6.6,
     family: f.num,
     color: cellColor(p, row[1], row[2]),
     align: 'right',
   });
-  write(g, row[2] ?? '', 92, y + 6.4, {
-    size: 5,
+  write(g, row[2] ?? '', 88, y + 9.6, {
+    size: 6.6,
     family: f.num,
     color: cellColor(p, row[2], row[1]),
     align: 'right',
@@ -327,9 +345,7 @@ function draw(g: Pen, shape: string, at: Spot, roll: Roll): void {
 }
 
 export function doodle(block: Of<'doodle'>, ctx: Ctx): Paint {
-  return (g, p, f) => {
-    paper(g, p);
-    corner(g, p, f, 'doodle');
+  return (g, p) => {
     const shapes = block.items?.length
       ? block.items
       : ['arrow', 'circle', 'star', 'squiggle', 'spiral', 'heart'];

@@ -4,8 +4,8 @@ import {
   label,
   lines,
   mix,
-  paper,
   paragraph,
+  phase,
   rounded,
   write,
   type Fonts,
@@ -44,13 +44,6 @@ export function pick(value: string | undefined, fallback: string): string {
   return value === undefined || value === '' ? fallback : value;
 }
 
-export function corner(g: Pen, p: Palette, f: Fonts, name: string): void {
-  g.fillStyle = p.b;
-  rounded(g, [6.5, 7.4, name.length * 2.2 + 5.4, 5.4], 2.7);
-  g.fill();
-  label(g, f, name, [9.2, 11.1], p.a);
-}
-
 export function seeded(seed: string): (k: number) => number {
   return (k) => random(`${seed}|${k}`);
 }
@@ -63,16 +56,21 @@ function underline(g: Pen, color: string, at: [number, number]): void {
 
 export function title(block: Of<'title'>, ctx: Ctx): Paint {
   return (g, p, f) => {
-    paper(g, p);
-    corner(g, p, f, 'title');
     const color = shade(block.tone, p, 'brand');
     const size = heights[block.size ?? 'l'];
-    const align = block.align ?? 'left';
+    const align = block.align ?? 'center';
     const x = anchors[align];
     const text = pick(block.text, ctx.recipe.title);
     g.font = `900 ${size}px ${f.sans}`;
     const end = 44 + (lines(g, text, 84).length - 1) * size * 1.4 + size * 0.3;
-    const style = { size, family: f.sans, weight: 900, color, align, spacing: -size * 0.04 };
+    const style = {
+      size,
+      family: f.sans,
+      weight: 900,
+      color,
+      align,
+      spacing: -size * 0.04,
+    };
     paragraph(g, text, [x, 44, 84], style);
     if (block.underline !== false) {
       underline(g, color, [bars[align], end]);
@@ -92,7 +90,12 @@ export function strip(g: Pen, color: string, y: number): void {
 }
 
 type Sticky = { x: number; y: number; w: number; h: number; turn: number };
-type Look = { color: string; text: string; family: string; tape: string | null };
+type Look = {
+  color: string;
+  text: string;
+  family: string;
+  tape: string | null;
+};
 
 function sticky(g: Pen, at: Sticky, look: Look): void {
   g.save();
@@ -120,8 +123,6 @@ function fallbackNote(data: Data): string {
 
 export function note(block: Of<'note'>, ctx: Ctx): Paint {
   return (g, p, f) => {
-    paper(g, p);
-    corner(g, p, f, 'notes');
     const texts = block.items?.length ? block.items : [pick(block.text, fallbackNote(ctx.data))];
     const family = block.font === 'mono' ? f.mono : f.hand;
     texts.slice(0, 3).forEach((text, k) => {
@@ -133,7 +134,12 @@ export function note(block: Of<'note'>, ctx: Ctx): Paint {
         h: 34,
         turn: (block.angle ?? -4) + (k % 2) * 7,
       };
-      sticky(g, at, { color, text, family, tape: block.tape === false ? null : p.soft });
+      sticky(g, at, {
+        color,
+        text,
+        family,
+        tape: block.tape === false ? null : p.soft,
+      });
     });
   };
 }
@@ -173,8 +179,6 @@ function notches(g: Pen, p: Palette): void {
 
 export function ticket(block: Of<'ticket'>, ctx: Ctx): Paint {
   return (g, p, f) => {
-    paper(g, p);
-    corner(g, p, f, 'ticket');
     const color = shade(block.tone, p, 'brand');
     g.fillStyle = color;
     rounded(g, [8, 28, 84, 54], 3);
@@ -190,7 +194,12 @@ export function ticket(block: Of<'ticket'>, ctx: Ctx): Paint {
     g.save();
     g.translate(81, 55);
     g.rotate(-Math.PI / 2);
-    write(g, ctx.code, 0, 1, { ...route, size: 4, align: 'center', spacing: 0.6 });
+    write(g, ctx.code, 0, 1, {
+      ...route,
+      size: 4,
+      align: 'center',
+      spacing: 0.6,
+    });
     g.restore();
     barcode(g, color, ctx.code, [8, 90, 84, 14]);
   };
@@ -238,15 +247,17 @@ function ribbons(g: Pen, color: string): void {
 
 export function badge(block: Of<'badge'>, ctx: Ctx): Paint {
   return (g, p, f) => {
-    paper(g, p);
-    corner(g, p, f, 'badge');
     const color = shade(block.tone, p, 'sun');
     const at = { x: 50, y: 56, r: 26 };
     if (block.ribbon !== false) {
       ribbons(g, color);
     }
     outline(g, block.shape ?? 'star', at);
-    g.fillStyle = color;
+    const sheen = g.createLinearGradient(at.x - at.r, at.y - at.r, at.x + at.r, at.y + at.r);
+    sheen.addColorStop(0, p.alt);
+    sheen.addColorStop(0.5, color);
+    sheen.addColorStop(1, mix(color, '#000000', 0.7));
+    g.fillStyle = sheen;
     g.fill();
     outline(g, 'circle', { ...at, r: 19 });
     g.strokeStyle = mix('#ffffff', color, 0.6);
@@ -258,6 +269,7 @@ export function badge(block: Of<'badge'>, ctx: Ctx): Paint {
       family: f.num,
       color: '#1A191C',
       align: 'center',
+      max: 80,
     });
     label(g, f, pick(block.sub, 'this week'), [50, 112, 'center'], p.soft);
   };
@@ -265,9 +277,9 @@ export function badge(block: Of<'badge'>, ctx: Ctx): Paint {
 
 function quoteSize(text: string): number {
   if (text.length < 40) {
-    return 7;
+    return 9;
   }
-  return text.length < 80 ? 5.6 : 4.6;
+  return text.length < 80 ? 6.4 : 5;
 }
 
 function fallbackQuote(data: Data): string {
@@ -275,25 +287,29 @@ function fallbackQuote(data: Data): string {
 }
 
 export function quote(block: Of<'quote'>, ctx: Ctx): Paint {
-  return (g, p, f) => {
-    paper(g, p);
-    corner(g, p, f, 'quote');
+  return (g, p, f, t) => {
     const color = shade(block.tone, p, 'brand');
     const right = block.align === 'right';
     g.fillStyle = color;
-    rounded(g, [10, 28, 80, 52], 7);
+    rounded(g, [8, 32, 84, 62], 7);
     g.fill();
     g.beginPath();
-    g.moveTo(right ? 70 : 20, 79);
-    g.lineTo(right ? 80 : 30, 79);
-    g.lineTo(right ? 78 : 22, 92);
+    g.moveTo(right ? 68 : 18, 93);
+    g.lineTo(right ? 80 : 30, 93);
+    g.lineTo(right ? 78 : 20, 108);
     g.fill();
     const text = pick(block.text, fallbackQuote(ctx.data));
     const size = quoteSize(text);
-    write(g, '“', 16, 50, { size: 26, family: f.num, color: p.a });
-    paragraph(g, text, [17, 52, 66], { size, family: f.sans, weight: 800, color: p.a });
-    write(g, `— ${pick(block.sub, 'rewind')}`, right ? 80 : 20, 104, {
-      size: 3.6,
+    const typed = text.slice(0, Math.ceil(text.length * phase(t, 0.45, 0.5)));
+    write(g, '“', 14, 56, { size: 30, family: f.num, color: p.a });
+    paragraph(g, typed, [16, 62, 68], {
+      size,
+      family: f.sans,
+      weight: 800,
+      color: p.a,
+    });
+    write(g, `— ${pick(block.sub, 'rewind')}`, right ? 80 : 20, 120, {
+      size: 4.4,
       family: f.mono,
       color: p.soft,
       align: right ? 'right' : 'left',
@@ -327,8 +343,6 @@ function scene(g: Pen, tint: string, shape: 'square' | 'circle'): void {
 
 export function polaroid(block: Of<'polaroid'>, ctx: Ctx): Paint {
   return (g, p, f) => {
-    paper(g, p);
-    corner(g, p, f, 'photo');
     g.save();
     g.translate(50, 62);
     g.rotate((block.angle ?? -4) * turn);
@@ -340,7 +354,12 @@ export function polaroid(block: Of<'polaroid'>, ctx: Ctx): Paint {
     g.fill();
     scene(g, shade(block.tone, p, 'sky'), block.shape ?? 'circle');
     const caption = pick(block.text, ctx.data.week?.word ?? 'this week');
-    write(g, caption, 0, 32, { size: 8, family: f.hand, color: '#2a2622', align: 'center' });
+    write(g, caption, 0, 32, {
+      size: 8,
+      family: f.hand,
+      color: '#2a2622',
+      align: 'center',
+    });
     if (block.tape !== false) {
       strip(g, p.soft, -38);
     }
@@ -383,8 +402,6 @@ function finders(g: Pen, color: string, p: Palette, box: [number, number, number
 
 export function code(block: Of<'code'>, ctx: Ctx): Paint {
   return (g, p, f) => {
-    paper(g, p);
-    corner(g, p, f, 'code');
     const color = shade(block.tone, p, 'brand');
     const text = pick(block.text, ctx.code);
     if (block.kind === 'bars') {
@@ -393,7 +410,13 @@ export function code(block: Of<'code'>, ctx: Ctx): Paint {
       cells(g, color, `${ctx.code}${text}`, [20, 30, 60]);
       finders(g, color, p, [20, 30, 60]);
     }
-    write(g, text, 50, 100, { size: 5, family: f.mono, color, align: 'center', spacing: 0.8 });
+    write(g, text, 50, 100, {
+      size: 5,
+      family: f.mono,
+      color,
+      align: 'center',
+      spacing: 0.8,
+    });
     label(g, f, pick(block.sub, 'scan the recipe'), [50, 108, 'center'], p.soft);
   };
 }
@@ -410,9 +433,9 @@ function inkShape(g: Pen, shape: Of<'stamp'>['shape'], r: number): void {
   }
 }
 
-function wear(g: Pen, p: Palette, at: Mark, level: number): void {
+function wear(g: Pen, at: Mark, level: number): void {
   const roll = seeded(`wear${at.x}`);
-  g.fillStyle = p.a;
+  g.globalCompositeOperation = 'destination-out';
   for (let k = 0; k < level * 420; k += 1) {
     g.globalAlpha = 0.9;
     g.fillRect(
@@ -423,6 +446,7 @@ function wear(g: Pen, p: Palette, at: Mark, level: number): void {
     );
   }
   g.globalAlpha = 1;
+  g.globalCompositeOperation = 'source-over';
 }
 
 function pressed(
@@ -452,8 +476,15 @@ function pressed(
       align: 'center',
       spacing: 0.5,
     });
-    label(g, f, pick(spec.sub, range()), [0, at.r * 0.62, 'center'], color);
-    wear(g, p, at, spec.wear ?? 0.25);
+    const sub = pick(spec.sub, range()).toLocaleUpperCase('en-US');
+    write(g, sub, 0, at.r * 0.62, {
+      size: Math.min(2.6, (at.r * 1.5) / (sub.length * 0.6)),
+      family: f.mono,
+      color,
+      align: 'center',
+      spacing: 0.1,
+    });
+    wear(g, at, spec.wear ?? 0.25);
     g.restore();
   };
 }
@@ -474,12 +505,15 @@ const spots: Record<number, [number, number][]> = {
 
 export function stamp(block: Of<'stamp'>): Paint {
   return (g, p, f) => {
-    paper(g, p);
-    corner(g, p, f, 'stamp');
     const count = block.count ?? 1;
     const color = shade(block.tone, p, 'brand');
     (spots[count] ?? spots[1] ?? []).forEach(([x, y], k) => {
-      const at = { x, y, r: radii[count] ?? 17, turn: (block.angle ?? -12) + k * 9 };
+      const at = {
+        x,
+        y,
+        r: radii[count] ?? 17,
+        turn: (block.angle ?? -12) + k * 9,
+      };
       pressed(g, p, f, at)(block, color);
     });
   };

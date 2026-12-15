@@ -11,7 +11,9 @@ export type Stats = {
 };
 
 export function format(kind: Kind, value: number): string {
-  const text = Math.abs(value).toLocaleString('en-US', { maximumFractionDigits: 1 });
+  const text = Math.abs(value).toLocaleString('en-US', {
+    maximumFractionDigits: 1,
+  });
   if (kind === 'percent') {
     return `${Math.round(value)}%`;
   }
@@ -54,9 +56,24 @@ function wallet(data: Data, view: View, stamps: boolean): Stats | null {
     first ? [`launch ${first.days}d`, `${percent(first.alive, first.total)}%`] : ['tip', week.word],
   ];
   const big = {
-    me: { value: week.me, kind: 'signed', tone: tone(week.me), label: 'wallet · weekly' },
-    sol: { value: week.sol, kind: 'signed', tone: tone(week.sol), label: 'SOL · weekly' },
-    trades: { value: week.trades, kind: 'count', tone: 'ink', label: 'trades · this week' },
+    me: {
+      value: week.me,
+      kind: 'signed',
+      tone: tone(week.me),
+      label: 'wallet · weekly',
+    },
+    sol: {
+      value: week.sol,
+      kind: 'signed',
+      tone: tone(week.sol),
+      label: 'SOL · weekly',
+    },
+    trades: {
+      value: week.trades,
+      kind: 'count',
+      tone: 'ink',
+      label: 'trades · this week',
+    },
   } as const;
   const key = view === 'sol' || view === 'trades' ? view : 'me';
   return {
@@ -108,7 +125,7 @@ export function ticker(data: Data): string[] {
       .filter((group) => group.total >= 5)
       .toSorted((a, b) => b.alive / b.total - a.alive / a.total)[0];
     if (best) {
-      items.push(`${best.dex} · ${cohort.days}g · %${percent(best.alive, best.total)} hayatta`);
+      items.push(`${best.dex} · ${cohort.days}d · ${percent(best.alive, best.total)}% alive`);
     }
   }
   return items;

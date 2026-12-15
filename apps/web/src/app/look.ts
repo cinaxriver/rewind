@@ -13,6 +13,12 @@ export const timing = {
   at: { tag: 0.2, hero: 0.5, visual: 1.1, caption: 1.7 },
 };
 
+export const spring = {
+  tap: { type: 'spring', stiffness: 520, damping: 14 },
+  enter: { type: 'spring', stiffness: 160, damping: 16 },
+  flow: { type: 'spring', stiffness: 110, damping: 18 },
+} as const;
+
 export const ease = {
   out: [0.33, 1, 0.68, 1],
   soft: [0.4, 0, 0.2, 1],

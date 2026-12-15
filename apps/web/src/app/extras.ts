@@ -1,20 +1,11 @@
+import { barcode, pick, seeded, shade, strip, type Ctx, type Of, type Paint } from './blocks';
 import {
-  barcode,
-  corner,
-  pick,
-  seeded,
-  shade,
-  strip,
-  type Ctx,
-  type Of,
-  type Paint,
-} from './blocks';
-import {
-  grain,
   label,
   mix,
-  paper,
   paragraph,
+  cascade,
+  phase,
+  pop,
   rounded,
   sign,
   tall,
@@ -114,8 +105,6 @@ function tile(g: Pen, f: Fonts, color: string, band: Band): void {
 
 export function marquee(block: Of<'marquee'>, ctx: Ctx): Paint {
   return (g, p, f) => {
-    paper(g, p);
-    corner(g, p, f, 'marquee');
     const h = thickness[block.size ?? 'l'];
     const count = block.count ?? 2;
     const phrases = [
@@ -139,6 +128,7 @@ export function marquee(block: Of<'marquee'>, ctx: Ctx): Paint {
         return band;
       });
     });
+    edges(g);
   };
 }
 
@@ -211,26 +201,53 @@ function plate(
   f: Fonts,
   spec: { text: string; sub: string; color: string },
 ): void {
-  g.fillStyle = mix(spec.color, ink, 0.35);
-  rounded(g, [10, 53, 80, 28], 3);
-  g.fill();
-  g.fillStyle = p.a;
-  rounded(g, [10, 50, 80, 28], 3);
-  g.fill();
-  write(g, spec.text, 50, 66, { size: 11, family: f.num, color: spec.color, align: 'center' });
-  label(g, f, spec.sub, [50, 74, 'center'], p.soft);
+  write(g, spec.text, 50, tall / 2 + 6, {
+    size: 16,
+    family: f.num,
+    color: spec.color,
+    align: 'center',
+    max: 90,
+  });
+  label(g, f, spec.sub, [50, tall / 2 + 16, 'center'], p.soft);
+}
+
+function edges(g: Pen): void {
+  const fade = g.createLinearGradient(0, 0, 100, 0);
+  fade.addColorStop(0, 'rgba(0,0,0,0)');
+  fade.addColorStop(0.14, 'rgba(0,0,0,1)');
+  fade.addColorStop(0.86, 'rgba(0,0,0,1)');
+  fade.addColorStop(1, 'rgba(0,0,0,0)');
+  g.save();
+  g.globalCompositeOperation = 'destination-in';
+  g.fillStyle = fade;
+  g.fillRect(-60, -60, 220, tall + 120);
+  g.restore();
+}
+
+function vignette(g: Pen): void {
+  const glow = g.createRadialGradient(50, tall / 2, 0, 50, tall / 2, 66);
+  glow.addColorStop(0, 'rgba(0,0,0,0)');
+  glow.addColorStop(0.3, 'rgba(0,0,0,0)');
+  glow.addColorStop(0.62, 'rgba(0,0,0,1)');
+  glow.addColorStop(1, 'rgba(0,0,0,0)');
+  g.save();
+  g.shadowColor = 'transparent';
+  g.globalCompositeOperation = 'destination-in';
+  g.fillStyle = glow;
+  g.fillRect(-60, -60, 220, tall + 120);
+  g.restore();
 }
 
 export function pattern(block: Of<'pattern'>, ctx: Ctx): Paint {
   return (g, p, f) => {
-    g.fillStyle = p.a;
-    g.fillRect(0, 0, 100, tall);
     const color = shade(block.tone, p, 'brand');
+    g.save();
     turned(g, [50, tall / 2, block.angle ?? 0], () => {
       g.translate(-50, -tall / 2);
-      patterns[block.kind ?? 'dots'](g, mix(color, p.a, 0.62), spacing[block.size ?? 'l']);
+      patterns[block.kind ?? 'dots'](g, mix(color, p.a, 0.7), spacing[block.size ?? 'l']);
     });
-    grain(g, p.b, 1500, 0.05);
+    g.restore();
+    vignette(g);
     plate(g, p, f, {
       text: pick(block.text, ctx.data.week?.word ?? 'rewind').toUpperCase(),
       sub: pick(block.sub, block.kind ?? 'dots'),
@@ -318,11 +335,13 @@ function receiptBody(
 }
 
 export function receipt(block: Of<'receipt'>, ctx: Ctx): Paint {
-  return (g, p, f) => {
-    paper(g, p);
-    corner(g, p, f, 'receipt');
+  return (g, p, f, t) => {
     const rows = pairs(block.items, groceries(ctx.data));
     const h = 52 + Math.min(rows.length, 7) * 7;
+    g.save();
+    g.beginPath();
+    g.rect(0, 0, 100, 20 + (h + 12) * phase(t, 0, 0.9));
+    g.clip();
     turned(g, [20, 22, block.angle ?? 2], () => {
       g.fillStyle = 'rgb(0 0 0 / 0.14)';
       zigzag(g, [1.2, 2, 60, h]);
@@ -332,7 +351,9 @@ export function receipt(block: Of<'receipt'>, ctx: Ctx): Paint {
       g.fill();
       receiptBody(g, f, { rows, block });
     });
+    g.translate(50, 0);
     strip(g, shade(block.tone, p, 'sun'), 22);
+    g.restore();
   };
 }
 
@@ -379,15 +400,17 @@ function face(g: Pen, p: Palette, spec: { color: string; message: string; family
   }
   g.fillStyle = mix(ink, sheet, 0.75);
   g.fillRect(42, 8, 0.4, 42);
-  paragraph(g, spec.message, [6, 14, 31], { size: 4.2, family: spec.family, color: ink });
+  paragraph(g, spec.message, [6, 14, 31], {
+    size: 4.2,
+    family: spec.family,
+    color: ink,
+  });
   turned(g, [66, 8, 0], () => stampBox(g, p, spec.color, spec.family.length % 2 === 0));
   turned(g, [56, 22, 0], () => postmark(g, mix(ink, sheet, 0.4)));
 }
 
 export function postcard(block: Of<'postcard'>, ctx: Ctx): Paint {
   return (g, p, f) => {
-    paper(g, p);
-    corner(g, p, f, 'postcard');
     const lines = block.items?.length
       ? block.items
       : [pick(block.sub, 'dear reader'), 'solana', 'rewind'];
@@ -398,12 +421,19 @@ export function postcard(block: Of<'postcard'>, ctx: Ctx): Paint {
         family: block.shape === 'circle' ? f.mono : f.hand,
       });
       lines.slice(0, 3).forEach((line, k) => {
-        write(g, line, 47, 36 + k * 6, { size: 3.4, family: f.hand, color: ink });
+        write(g, line, 47, 36 + k * 6, {
+          size: 3.4,
+          family: f.hand,
+          color: ink,
+        });
         g.fillRect(47, 37.5 + k * 6, 31, 0.25);
       });
     });
     if (block.tape !== false) {
+      g.save();
+      g.translate(50, 0);
       strip(g, shade('sun', p, 'sun'), 36);
+      g.restore();
     }
   };
 }
@@ -466,30 +496,46 @@ function todo(
   }
 }
 
+function chores(block: Of<'checklist'>, ctx: Ctx): string[] {
+  if (block.items?.length) {
+    return block.items;
+  }
+  const last = ctx.data.week ? 'share the recipe' : 'paste an address';
+  return ['connect a wallet', 'check SOL', 'review the stamps', last];
+}
+
 export function checklist(block: Of<'checklist'>, ctx: Ctx): Paint {
-  return (g, p, f) => {
-    paper(g, p);
-    corner(g, p, f, 'checklist');
-    const items = block.items?.length
-      ? block.items
-      : [
-          'connect a wallet',
-          'check SOL',
-          'review the stamps',
-          ctx.data.week ? 'share the recipe' : 'paste an address',
-        ];
-    write(g, pick(block.text, 'to do'), 10, 30, { size: 9, family: f.num, color: p.b });
+  return (g, p, f, t) => {
+    const items = chores(block, ctx);
+    const shown = items.slice(0, 8);
+    write(g, pick(block.text, 'to do'), 50, 34, {
+      size: 6,
+      family: f.num,
+      color: p.b,
+      align: 'center',
+      max: 90,
+    });
     const done = block.count ?? Math.ceil(items.length / 2);
-    items.slice(0, 8).forEach((text, k) =>
+    g.save();
+    g.translate(50, 72);
+    g.scale(1.25, 1.25);
+    g.translate(-36, -(44 + ((shown.length - 1) * 10) / 2));
+    shown.forEach((text, k) => {
+      const e = cascade(t, k, shown.length, 0.25);
+      g.save();
+      g.globalAlpha = e;
+      g.translate((1 - e) * -10, 0);
       todo(g, p, {
         y: 44 + k * 10,
         text,
-        done: k < done,
+        done: k < done && phase(t, 0.6 + k * 0.07, 0.2) > 0.5,
         color: shade(block.tone, p, 'up'),
         family: block.font === 'mono' ? f.mono : f.hand,
         kind: block.kind ?? 'check',
-      }),
-    );
+      });
+      g.restore();
+    });
+    g.restore();
   };
 }
 
@@ -516,9 +562,7 @@ function free(placed: Rect[], box: Rect): boolean {
 }
 
 export function wordcloud(block: Of<'wordcloud'>, ctx: Ctx): Paint {
-  return (g, p, f) => {
-    paper(g, p);
-    corner(g, p, f, 'wordcloud');
+  return (g, p, f, t) => {
     const roll = seeded(`cloud${block.seed ?? 1}`);
     const palette = [shade(block.tone, p, 'brand'), p.b, p.up, p.down, p.soft];
     const placed: Rect[] = [];
@@ -527,18 +571,21 @@ export function wordcloud(block: Of<'wordcloud'>, ctx: Ctx): Paint {
       .forEach((text, k) => {
         const size = Math.max(5, 15 - k * 1.5);
         const w = measure(g, text, { size, family: f.num });
-        for (let t = 0; t < 400; t += 1) {
-          const angle = t * 0.5 + roll(k) * 6;
-          const x = 50 + Math.cos(angle) * t * 0.11 - w / 2;
-          const y = tall / 2 + Math.sin(angle) * t * 0.11 + size / 2;
+        for (let n = 0; n < 400; n += 1) {
+          const angle = n * 0.5 + roll(k) * 6;
+          const x = 50 + Math.cos(angle) * n * 0.11 - w / 2;
+          const y = tall / 2 + Math.sin(angle) * n * 0.11 + size / 2;
           const box: Rect = [x, y - size, w, size * 1.15];
           if (x > 3 && x + w < 97 && y - size > 14 && y < tall - 6 && free(placed, box)) {
             placed.push(box);
-            write(g, text, x, y, {
-              size,
-              family: f.num,
-              color: palette[k % palette.length] ?? p.b,
-            });
+            const e = phase(t, 0.05 + k * 0.09, 0.4);
+            pop(g, { x: x + w / 2, y: y - size / 2, e }, () =>
+              write(g, text, x, y, {
+                size,
+                family: f.num,
+                color: palette[k % palette.length] ?? p.b,
+              }),
+            );
             return;
           }
         }
