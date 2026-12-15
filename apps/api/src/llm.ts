@@ -2,31 +2,45 @@ import { BadGatewayException } from '@nestjs/common';
 import { z } from 'zod';
 
 const Reply = z.object({
-  content: z.array(z.object({ type: z.string(), input: z.unknown().optional() })),
+  choices: z.array(
+    z.object({
+      message: z.object({
+        tool_calls: z.array(z.object({ function: z.object({ arguments: z.string() }) })).optional(),
+      }),
+    }),
+  ),
 });
 
 export type Tool = { name: string; description: string; input_schema: object };
 
 export const llm = {
-  key: process.env.ANTHROPIC_API_KEY ?? '',
-  model: process.env.LLM_MODEL ?? 'claude-sonnet-5-5',
+  key: process.env.DEEPSEEK_API_KEY ?? '',
+  model: process.env.LLM_MODEL ?? 'deepseek-v4-flash',
 };
 
+function parsed(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
 export async function toolCall(system: string, tool: Tool, content: string): Promise<unknown> {
-  const response = await fetch('https://api.anthropic.com/v1/messages', {
+  const { name, description, input_schema: parameters } = tool;
+  const response = await fetch('https://api.deepseek.com/chat/completions', {
     method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      'x-api-key': llm.key,
-      'anthropic-version': '2023-06-01',
-    },
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${llm.key}` },
     body: JSON.stringify({
       model: llm.model,
-      max_tokens: 2048,
-      system,
-      tools: [tool],
-      tool_choice: { type: 'tool', name: tool.name },
-      messages: [{ role: 'user', content }],
+      max_tokens: 4096,
+      thinking: { type: 'disabled' },
+      tools: [{ type: 'function', function: { name, description, parameters } }],
+      tool_choice: { type: 'function', function: { name } },
+      messages: [
+        { role: 'system', content: system },
+        { role: 'user', content },
+      ],
     }),
     signal: AbortSignal.timeout(30_000),
   }).catch(() => {
@@ -36,7 +50,6 @@ export async function toolCall(system: string, tool: Tool, content: string): Pro
     throw new BadGatewayException(`The model request failed (${response.status}).`);
   }
   const reply = Reply.safeParse(await response.json());
-  return reply.success
-    ? reply.data.content.find((part) => part.type === 'tool_use')?.input
-    : undefined;
+  const call = reply.success ? reply.data.choices[0]?.message.tool_calls?.[0] : undefined;
+  return call ? parsed(call.function.arguments) : undefined;
 }

@@ -217,7 +217,7 @@ export class Draft {
   public async make(prompt: string, current: Recipe | undefined): Promise<Recipe> {
     if (!llm.key) {
       throw new ServiceUnavailableException(
-        'The LLM needs ANTHROPIC_API_KEY. Add the key to the .env file and restart the API.',
+        'The LLM needs DEEPSEEK_API_KEY. Add the key to the .env file and restart the API.',
       );
     }
     const output = Output.safeParse(await this.ask(prompt, current));

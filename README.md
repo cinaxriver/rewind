@@ -14,10 +14,10 @@ Create `.env` in the project root:
 
 ```
 COINGECKO_API_KEY=your-key
-ANTHROPIC_API_KEY=your-key
+DEEPSEEK_API_KEY=your-key
 ```
 
-The Anthropic key is only used by the studio, where you describe a page and it gets built from blocks. Everything else works without it.
+The DeepSeek key is only used by the studio, where you describe a page and it gets built from blocks. Everything else works without it.
 
 ```
 bun install
