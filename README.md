@@ -6,6 +6,8 @@ Paste a wallet and rewind shows what your swaps are worth now, next to what the 
 
 Built on the CoinGecko API for the Long Tail hackathon, Analytics track.
 
+- Live: https://rewind-solana.pages.dev
+
 ## Running it
 
 You need [Bun](https://bun.sh), Docker (for Redis) and a CoinGecko Pro API key.
